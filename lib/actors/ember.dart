@@ -56,11 +56,10 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
   }
 
   void hit(){
-    if (!hitByEnemy) {
-      game.health--;
-      hitByEnemy = true;
-      FlameAudio.play('hit.wav', volume: 0.4);
-    }
+    if (hitByEnemy) return;
+    game.health--;
+    hitByEnemy = true;
+    FlameAudio.play('hit.wav', volume: 0.4);
     add(
       OpacityEffect.fadeOut(
         EffectController(
@@ -116,7 +115,7 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
     if (other is WaterEnemy && !hitByEnemy){
       hit();
     }
-    if (other is River){
+    if (other is River && !hitByEnemy){
       hit();
       game.world.add(SplashEffect(position: position.clone()));
     }

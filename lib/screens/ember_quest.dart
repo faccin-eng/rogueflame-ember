@@ -1,4 +1,6 @@
 
+import 'dart:math' as math;
+
 import 'package:flame/experimental.dart';
 import 'package:flame/game.dart';
 import 'package:flame/components.dart';
@@ -70,6 +72,9 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
     bossSegmentLoaded = false;
     segmentsLoaded = 0;
     bossHealth = bossMaxHealth;
+    lastBlockXPosition = 0;
+    objectSpeed = 0;
+    ember = null;
     world.removeAll(world.children.toList());
     camera.viewport.removeAll(camera.viewport.children.toList());
     initializeGame(true);
@@ -199,5 +204,16 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
     parallaxBackground!.position.y = -cameraY * 0.029;
     }
     super.update(dt);
+  }
+
+  /// Frame delta limit: after a hitch, a large dt would make objects jump
+  /// through each other and open gaps between ground segments.
+  static const double maxDt = 1 / 30;
+
+  /// The root FlameGame.update calls updateTree, which updates every child;
+  /// clamping here limits dt for the whole component tree.
+  @override
+  void updateTree(double dt) {
+    super.updateTree(math.min(dt, maxDt));
   }
 }
