@@ -1,7 +1,5 @@
-import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 
-import '../mundo/plano_mundo.dart';
 import '../screens/ember_quest.dart';
 
 /// Bloco de plataforma, parado no mundo. [coluna] é global
@@ -18,10 +16,9 @@ class PlatformBlock extends SpriteComponent with HasGameReference<EmberQuestGame
   @override
   void onLoad(){
     sprite = Sprite(game.images.fromCache('block.png'));
-    position = Vector2(
-      PlanoMundo.xDaColuna(coluna),
-      game.size.y - linha * size.y,
-    );
-    add(RectangleHitbox(collisionType: CollisionType.passive));
+    // Mesma célula que a física usa (game.mapa), sem hitbox: a colisão
+    // com blocos é toda pela grade.
+    final celula = game.mapa.caixaDaCelula(coluna, linha);
+    position = Vector2(celula.x, celula.base);
   }
 }

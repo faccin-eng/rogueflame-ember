@@ -8,27 +8,24 @@ import 'package:rogueflame/effects/splash_effect.dart';
 import 'package:rogueflame/objects/river.dart';
 import 'package:rogueflame/objects/star.dart';
 import 'package:rogueflame/objects/sword.dart';
+import '../fisica/passo_jogador.dart';
 import '../screens/ember_quest.dart';
-import '../objects/ground_block.dart';
-import '../objects/platform_block.dart';
 
 class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasGameReference<EmberQuestGame>{
   EmberPlayer({
     required super.position,
   }) : super(size: Vector2.all(64), anchor: Anchor.center);
    int horizontalDirection = 0;
-   final Vector2 velocity = Vector2.zero();
-   final Vector2 fromAbove = Vector2(0, -1);
-   final double moveSpeed = 200;
-   bool isOnGround = false;
+
+   static const ParametrosJogador fisica = ParametrosJogador();
+
+   /// Física do corpo; o centro (cx, cy) é copiado de/para [position].
+   late final EstadoJogador corpo = EstadoJogador(position.x, position.y);
+
+   bool get isOnGround => corpo.noChao;
+   bool get isDescending => corpo.descendo;
 
    bool hasJumped = false;
-   bool isDescending = false;
-   final double gravity = 960;
-   final double jumpSpeed = 600;
-   final double descendSpeed = 320;
-   final double terminalVelocity = 150;
-   final double descendTerminalVelocity = 420;
 
    bool hitByEnemy = false;
 
@@ -49,10 +46,10 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
   }
   void startDescending() {
     if (isOnGround) return;
-    isDescending = true;
+    corpo.descendo = true;
   }
   void stopDescending() {
-    isDescending = false;
+    corpo.descendo = false;
   }
 
   void hit(){
@@ -119,70 +116,41 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
       hit();
       game.world.add(SplashEffect(position: position.clone()));
     }
-    if (other is GroundBlock || other is PlatformBlock){
-      if (intersectionPoints.length == 2){
-        final mid = (intersectionPoints.elementAt(0) + intersectionPoints.elementAt(1))/2;
-
-        final collisionNormal = absoluteCenter - mid;
-        final separationDistance = (size.x / 2) - collisionNormal.length;
-        collisionNormal.normalize();
-
-        if (fromAbove.dot(collisionNormal) > 0.9){
-          isOnGround = true;
-          isDescending = false;
-
-        }
-        position += collisionNormal.scaled(separationDistance);
-      }
-    }
     super.onCollision(intersectionPoints, other);
   }
 
   @override
   void update(double dt) {
-    final wasOnGround = isOnGround;
-    isOnGround = false;
-    velocity.y += gravity * dt;
-    if (hasJumped){
-      if (wasOnGround){
-        velocity.y = -jumpSpeed;
-        FlameAudio.play('jump.wav');
-      }
-      hasJumped = false;
-    }
-    final maxFallSpeed =
-        isDescending && !isOnGround ? descendTerminalVelocity : terminalVelocity;
-    velocity.y = velocity.y.clamp(-jumpSpeed, maxFallSpeed);
-    if (isDescending && !isOnGround && velocity.y < descendSpeed) {
-      velocity.y = descendSpeed;
-    }
-
-    velocity.x = horizontalDirection * moveSpeed;
-    
-    
-    if (horizontalDirection < 0 && scale.x > 0) {
-      flipHorizontally();
-    } else if (horizontalDirection > 0 && scale.x < 0) {
-      flipHorizontally();
-    }
-
-    // A câmera nunca volta: o jogador não passa da borda esquerda dela.
-    final limiteEsquerdo = game.limiteEsquerdoJogador;
-    if (position.x <= limiteEsquerdo && horizontalDirection < 0){
-      velocity.x = 0;
-    }
-
     if (position.y > game.size.y + size.y){
       game.health = 0;
-      
     }
 
     if (game.health <= 0){
       removeFromParent();
     }
 
-    position += velocity * dt;
-    if (position.x < limiteEsquerdo) position.x = limiteEsquerdo;
+    corpo
+      ..cx = position.x
+      ..cy = position.y;
+    final pulou = passoJogador(
+      corpo,
+      dt: dt,
+      mapa: game.mapa,
+      direcao: horizontalDirection,
+      pediuPulo: hasJumped,
+      // A câmera nunca volta: o jogador não passa da borda esquerda dela.
+      limiteEsquerdo: game.limiteEsquerdoJogador,
+      p: fisica,
+    );
+    hasJumped = false;
+    if (pulou) FlameAudio.play('jump.wav');
+    position.setValues(corpo.cx, corpo.cy);
+
+    if (horizontalDirection < 0 && scale.x > 0) {
+      flipHorizontally();
+    } else if (horizontalDirection > 0 && scale.x < 0) {
+      flipHorizontally();
+    }
     super.update(dt);
   }
 
@@ -196,7 +164,12 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
         textureSize: Vector2.all(16),
         ),
       );
+      // Só para estrela, espada, rio, inimigos e coração: os blocos são
+      // resolvidos pela grade em [passoJogador]. A base do círculo fica 4 px
+      // acima da base do corpo para não encostar no rio parado na beirada.
       add(CircleHitbox(
+        radius: 28,
+        position: Vector2.all(4),
         collisionType: CollisionType.active
       ));
   }

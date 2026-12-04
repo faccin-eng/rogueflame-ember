@@ -89,6 +89,7 @@ extension SpawnDeSegmentos on EmberQuestGame {
   /// Único ponto onde blocos sólidos (chão e plataforma) nascem.
   /// [coluna] é global (`segmento * 10 + gridX`); [linha] é o gridY.
   void _adicionarBloco(Type tipo, int coluna, int linha) {
+    mapa.adicionar(coluna, linha);
     if (tipo == GroundBlock) {
       world.add(GroundBlock(coluna: coluna, linha: linha));
     } else {
@@ -99,6 +100,8 @@ extension SpawnDeSegmentos on EmberQuestGame {
   /// Remove o que ficou mais de um segmento atrás da borda esquerda visível.
   void removerParaTras() {
     final limite = PlanoMundo.limiteRemocao(bordaEsquerdaVisivel);
+    // Colunas cuja borda direita já passou do limite, como os componentes.
+    mapa.removerColunasAntesDe(mapa.colunaDe(limite));
     for (final filho in world.children.toList()) {
       if (filho is! PositionComponent || filho is EmberPlayer) continue;
       if (filho.isRemoving) continue;

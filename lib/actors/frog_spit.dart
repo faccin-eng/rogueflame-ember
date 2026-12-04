@@ -1,7 +1,6 @@
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
-import 'package:rogueflame/objects/platform_block.dart';
-import 'package:rogueflame/objects/ground_block.dart';
+import 'package:rogueflame/fisica/corpo.dart';
 import 'package:rogueflame/actors/ember.dart';
 import '../screens/ember_quest.dart';
 
@@ -29,10 +28,6 @@ class FrogSpit extends SpriteComponent with CollisionCallbacks, HasGameReference
 
   @override
   void onCollision(Set<Vector2> intersectionPoints, PositionComponent other) {
-    if (other is PlatformBlock || other is GroundBlock) {
-      removeFromParent();
-      return;
-    }
     if (other is EmberPlayer) {
       game.ember?.hit();
       removeFromParent();
@@ -45,6 +40,12 @@ class FrogSpit extends SpriteComponent with CollisionCallbacks, HasGameReference
   void update(double dt) {
     velocity.x = direction * speed;
     position += velocity * dt;
+    // Some ao encostar em bloco sólido (antes era a hitbox do bloco).
+    final caixa = caixaDoCentro(position.x, position.y, size.x, size.y);
+    if (game.mapa.solidosSob(caixa).isNotEmpty) {
+      removeFromParent();
+      return;
+    }
     final esquerda = game.bordaEsquerdaVisivel - size.x;
     final direita = game.bordaDireitaVisivel + size.x;
     if (position.x < esquerda || position.x > direita) {

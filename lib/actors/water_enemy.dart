@@ -3,8 +3,8 @@ import 'dart:math';
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
-import 'package:rogueflame/objects/platform_block.dart';
-import 'package:rogueflame/objects/ground_block.dart';
+import 'package:rogueflame/fisica/corpo.dart';
+import 'package:rogueflame/fisica/mover.dart';
 import 'package:rogueflame/objects/heart_pickup.dart';
 import '../screens/ember_quest.dart';
 
@@ -23,6 +23,10 @@ class WaterEnemy extends SpriteAnimationComponent with CollisionCallbacks, HasGa
   final double patrolDuration = 2.0;
   double _patrolTimer = 0.0;
   int _patrolDirection = -1;
+
+  /// Corpo de colisão com os blocos, com a base na base do sprite.
+  static const double larguraCorpo = 48;
+  static const double alturaCorpo = 56;
 
   WaterEnemy({
     required this.gridPosition,
@@ -45,24 +49,6 @@ class WaterEnemy extends SpriteAnimationComponent with CollisionCallbacks, HasGa
       game.size.y - (gridPosition.y * size.y) - 30,
     );
     add(RectangleHitbox(collisionType: CollisionType.active));
-  }
-
-  @override
-  void onCollision(Set<Vector2> intersectionPoints, PositionComponent other){
-    if (other is PlatformBlock || other is GroundBlock){
-      if (intersectionPoints.isNotEmpty){
-        // RectangleHitbox vs RectangleHitbox retorna 4 pontos — usar o Y mínimo
-        // que corresponde ao topo do bloco de chão/plataforma
-        final minY = intersectionPoints.fold(
-          double.infinity, (min, p) => p.y < min ? p.y : min);
-        // Somente corrigir se o centro do inimigo estiver acima do ponto de contato
-        if (absoluteCenter.y < minY) {
-          position.y = minY; // Ancora bottomCenter: position.y == borda inferior
-          velocity.y = velocity.y.clamp(double.negativeInfinity, 0);
-        }
-      }
-    }
-    super.onCollision(intersectionPoints, other);
   }
 
   void takeHit(){
@@ -103,19 +89,31 @@ class WaterEnemy extends SpriteAnimationComponent with CollisionCallbacks, HasGa
     }
   }
 
+  void _virar() {
+    _patrolDirection *= -1;
+    _patrolTimer = 0.0;
+    flipHorizontally();
+    animationTicker?.reset();
+  }
+
   @override
   void update(double dt){
     velocity.y += gravity * dt;
     velocity.y = velocity.y.clamp(-terminalVelocity, terminalVelocity);
     _patrolTimer += dt;
-    if (_patrolTimer >= patrolDuration) {
-      _patrolDirection *= -1;
-      _patrolTimer = 0.0;
-      flipHorizontally();
-      animationTicker?.reset();
-    }
+    if (_patrolTimer >= patrolDuration) _virar();
     velocity.x = _patrolDirection * patrolSpeed;
-    position += velocity * dt;
+
+    final corpo = caixaDaBase(position.x, position.y, larguraCorpo, alturaCorpo);
+    final r = moverComColisao(
+      corpo, velocity.x * dt, velocity.y * dt, game.mapa);
+    final (bx, by) = baseDaCaixa(r.caixa);
+    position.setValues(bx, by);
+    if ((r.noChao && velocity.y > 0) || (r.bateuTeto && velocity.y < 0)) {
+      velocity.y = 0;
+    }
+    if (r.bateuParedeEsquerda || r.bateuParedeDireita) _virar();
+
     if (position.y > game.size.y + size.y) removeFromParent();
     super.update(dt);
   }

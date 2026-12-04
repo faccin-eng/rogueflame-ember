@@ -8,12 +8,17 @@ import 'package:flame_audio/flame_audio.dart';
 import 'package:flutter/material.dart';
 import 'package:rogueflame/overlays/hud.dart';
 import '../actors/ember.dart';
+import '../fisica/mapa_solidos.dart';
 import '../mundo/plano_mundo.dart';
 import '../utils/segment_spawner.dart';
 
 class EmberQuestGame extends FlameGame with HasCollisionDetection {
 
   EmberPlayer? ember;
+
+  /// Blocos sólidos do mundo; recriado a cada partida com a altura da tela
+  /// daquele momento (a base do chão não acompanha redimensionamento).
+  MapaSolidos mapa = MapaSolidos(baseY: 0);
 
   /// Índice do próximo segmento a colocar; o segmento n começa em x = n * 640.
   int proximoSegmento = 0;
@@ -55,7 +60,11 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
   int _quadrosAteLimpar = 0;
 
   void initializeGame(bool loadHud){
-    ember = EmberPlayer(position: Vector2(128, canvasSize.y - 128),);
+    mapa = MapaSolidos(tamanho: PlanoMundo.tamanhoBloco, baseY: size.y);
+    // Base do corpo rente ao topo do chão (linha 0) da coluna 2.
+    ember = EmberPlayer(
+      position: Vector2(128, mapa.baseY - PlanoMundo.tamanhoBloco - 32),
+    );
     camera.viewfinder.anchor = ancoraCamera;
     camera.viewfinder.position = Vector2(
       0,

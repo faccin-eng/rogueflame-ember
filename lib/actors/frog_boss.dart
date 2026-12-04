@@ -2,8 +2,6 @@ import 'dart:math';
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
-import 'package:rogueflame/objects/platform_block.dart';
-import 'package:rogueflame/objects/ground_block.dart';
 import 'package:rogueflame/actors/frog_spit.dart';
 import 'package:rogueflame/actors/ember.dart';
 import '../screens/ember_quest.dart';
@@ -86,16 +84,6 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
 
   @override
   void onCollision(Set<Vector2> intersectionPoints, PositionComponent other) {
-    if (other is PlatformBlock || other is GroundBlock) {
-      if (intersectionPoints.isNotEmpty) {
-        final minY = intersectionPoints.fold(
-          double.infinity, (min, p) => p.y < min ? p.y : min);
-        if (absoluteCenter.y < minY) {
-          position.y = minY;
-          velocity.y = velocity.y.clamp(double.negativeInfinity, 0);
-        }
-      }
-    }
     if (other is EmberPlayer) {
       game.ember?.hit();
     }
