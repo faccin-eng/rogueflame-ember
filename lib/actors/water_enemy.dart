@@ -11,7 +11,7 @@ import '../screens/ember_quest.dart';
 class WaterEnemy extends SpriteAnimationComponent with CollisionCallbacks, HasGameReference<EmberQuestGame>{
   static final Random _random = Random();
   final Vector2 gridPosition;
-  double xOffset;
+  final double xOffset;
   final Vector2 velocity = Vector2.zero();
 
   int health = 2;
@@ -114,9 +114,8 @@ class WaterEnemy extends SpriteAnimationComponent with CollisionCallbacks, HasGa
       flipHorizontally();
       animationTicker?.reset();
     }
-    velocity.x = game.objectSpeed + _patrolDirection * patrolSpeed;
+    velocity.x = _patrolDirection * patrolSpeed;
     position += velocity * dt;
-    if (position.x < -size.x) removeFromParent();
     if (position.y > game.size.y + size.y) removeFromParent();
     super.update(dt);
   }

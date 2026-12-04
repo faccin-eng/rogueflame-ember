@@ -13,7 +13,7 @@ enum BossState { idle, move, spit, tongue, hurt, heal }
 class FrogBoss extends SpriteAnimationGroupComponent<BossState>
     with CollisionCallbacks, HasGameReference<EmberQuestGame> {
   final Vector2 gridPosition;
-  double xOffset;
+  final double xOffset;
   final Vector2 velocity = Vector2.zero();
 
   int health = 10;
@@ -169,7 +169,7 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
           _stateTimer = 0.0;
           _actionFired = false;
         }
-        velocity.x = game.objectSpeed;
+        velocity.x = 0;
         break;
 
       case BossState.move:
@@ -180,7 +180,7 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
           _actionFired = false;
         } else {
           final dir = diff > 0 ? 1 : -1;
-          velocity.x = game.objectSpeed + dir * patrolSpeed;
+          velocity.x = dir * patrolSpeed;
         }
         break;
 
@@ -195,7 +195,7 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
           _stateTimer = 0.0;
           _actionFired = false;
         }
-        velocity.x = game.objectSpeed;
+        velocity.x = 0;
         break;
 
       case BossState.tongue:
@@ -209,11 +209,11 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
           _stateTimer = 0.0;
           _actionFired = false;
         }
-        velocity.x = game.objectSpeed;
+        velocity.x = 0;
         break;
 
       case BossState.hurt:
-        velocity.x = game.objectSpeed;
+        velocity.x = 0;
         break;
 
       case BossState.heal:
@@ -222,7 +222,7 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
           current = BossState.idle;
           _stateTimer = 0.0;
         }
-        velocity.x = game.objectSpeed;
+        velocity.x = 0;
         break;
     }
 
@@ -245,7 +245,10 @@ class FrogBoss extends SpriteAnimationGroupComponent<BossState>
       velocity.y = 0;
     }
 
-    if (position.x < -size.x) { game.bossActive = false; removeFromParent(); }
+    if (position.x < game.bordaEsquerdaVisivel - size.x) {
+      game.bossActive = false;
+      removeFromParent();
+    }
     if (position.y > game.size.y + size.y) { game.bossActive = false; removeFromParent(); }
     super.update(dt);
   }

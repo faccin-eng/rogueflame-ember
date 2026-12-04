@@ -6,8 +6,7 @@ import '../screens/ember_quest.dart';
 
 class River extends SpriteComponent with HasGameReference<EmberQuestGame>{
   final Vector2 gridPosition;
-  double xOffset;
-  final Vector2 velocity = Vector2.zero();
+  final double xOffset;
 
   River({
     required this.gridPosition,
@@ -36,13 +35,4 @@ class River extends SpriteComponent with HasGameReference<EmberQuestGame>{
       add(RectangleHitbox(collisionType: CollisionType.passive));
   }
 
-  @override
-  void update(double dt){
-    velocity.x = game.objectSpeed;
-    position += velocity * dt;
-    if (position.x < -size.x) removeFromParent();
-
-    
-    super.update(dt);
-  }
 }

@@ -166,13 +166,10 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
       flipHorizontally();
     }
 
-    game.objectSpeed = 0;
-    if (position.x - 36 <= 0 && horizontalDirection < 0){
+    // A câmera nunca volta: o jogador não passa da borda esquerda dela.
+    final limiteEsquerdo = game.limiteEsquerdoJogador;
+    if (position.x <= limiteEsquerdo && horizontalDirection < 0){
       velocity.x = 0;
-    }
-    if (position.x + 64 >= game.size.x / 2 && horizontalDirection > 0) {
-      velocity.x = 0;
-      game.objectSpeed = -moveSpeed;
     }
 
     if (position.y > game.size.y + size.y){
@@ -185,6 +182,7 @@ class EmberPlayer extends SpriteAnimationComponent with CollisionCallbacks, HasG
     }
 
     position += velocity * dt;
+    if (position.x < limiteEsquerdo) position.x = limiteEsquerdo;
     super.update(dt);
   }
 

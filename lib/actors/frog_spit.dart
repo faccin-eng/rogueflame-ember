@@ -43,9 +43,11 @@ class FrogSpit extends SpriteComponent with CollisionCallbacks, HasGameReference
 
   @override
   void update(double dt) {
-    velocity.x = direction * speed + game.objectSpeed;
+    velocity.x = direction * speed;
     position += velocity * dt;
-    if (position.x < -size.x || position.x > game.size.x + size.x) {
+    final esquerda = game.bordaEsquerdaVisivel - size.x;
+    final direita = game.bordaDireitaVisivel + size.x;
+    if (position.x < esquerda || position.x > direita) {
       removeFromParent();
     }
     super.update(dt);

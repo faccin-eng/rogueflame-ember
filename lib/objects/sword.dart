@@ -7,9 +7,8 @@ import '../screens/ember_quest.dart';
 
 class Sword extends SpriteAnimationComponent with HasGameReference<EmberQuestGame> {
   final Vector2 gridPosition;
-  double xOffset;
+  final double xOffset;
 
-  final Vector2 velocity = Vector2.zero();
 
   Sword({
     required this.gridPosition,
@@ -55,12 +54,5 @@ class Sword extends SpriteAnimationComponent with HasGameReference<EmberQuestGam
  
   }
 
-  @override
-  void update(double dt){
-    velocity.x = game.objectSpeed;
-    position += velocity * dt;
-    if (position.x < -size.x) removeFromParent();
-    super.update(dt);
-  }
 
 }

@@ -1,32 +1,22 @@
 
 import 'dart:math' as math;
 
-import 'package:flame/experimental.dart';
 import 'package:flame/game.dart';
 import 'package:flame/components.dart';
 import 'package:flame/parallax.dart';
 import 'package:flame_audio/flame_audio.dart';
 import 'package:flutter/material.dart';
-import 'package:rogueflame/objects/river.dart';
-import 'package:rogueflame/objects/sword.dart';
 import 'package:rogueflame/overlays/hud.dart';
-import 'package:rogueflame/overlays/boss_health_bar.dart';
 import '../actors/ember.dart';
-import '../actors/water_enemy.dart';
-import '../actors/frog_boss.dart';
-
-import '../objects/ground_block.dart';
-import '../objects/platform_block.dart';
-import '../objects/star.dart';
-import '../utils/segment_manager.dart';
+import '../mundo/plano_mundo.dart';
+import '../utils/segment_spawner.dart';
 
 class EmberQuestGame extends FlameGame with HasCollisionDetection {
 
-  late double lastBlockXPosition = 0.0;
-  late UniqueKey lastBlockKey;
-
   EmberPlayer? ember;
-  double objectSpeed = 0.0;
+
+  /// Índice do próximo segmento a colocar; o segmento n começa em x = n * 640.
+  int proximoSegmento = 0;
 
   int starsCollected = 0;
   final int maxHealth = 3;
@@ -35,7 +25,7 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
   bool bossActive = false;
   bool bossDefeated = false;
   bool bossSegmentLoaded = false;
-  int segmentsLoaded = 0;   // incremented in loadGameSegments
+  int segmentsLoaded = 0;   // incremented in colocarSegmento
   int bossHealth = 10;
   final int bossMaxHealth = 10;
 
@@ -44,22 +34,36 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
   ParallaxComponent? parallaxBackground;
   bool swordSpawned = false;
 
+  /// Ponto da tela onde fica a posição da câmera (como no follow antigo).
+  static const Anchor ancoraCamera = Anchor(0.16, 0.5);
+
+  /// Quanto o jogador pode ficar à frente da posição da câmera antes de ela
+  /// andar; igual ao limite antigo em que o mundo começava a rolar.
+  double get folgaCamera => size.x / 2 - 64;
+
+  /// Distância mínima do jogador até a posição da câmera (limite à esquerda).
+  static const double margemEsquerda = 36;
+
+  double get bordaEsquerdaVisivel =>
+      camera.viewfinder.position.x - ancoraCamera.x * size.x;
+  double get bordaDireitaVisivel => bordaEsquerdaVisivel + size.x;
+
+  /// Menor x que o jogador pode ter: a câmera nunca volta.
+  double get limiteEsquerdoJogador =>
+      camera.viewfinder.position.x + margemEsquerda;
+
+  int _quadrosAteLimpar = 0;
+
   void initializeGame(bool loadHud){
-    final segmentsToLoad = (size.x / 640).ceil();
-    segmentsToLoad.clamp(0, segments.length);
-
-    for (var i = 0; i <= segmentsToLoad; i++) {
-      loadGameSegments(i, (640 *i).toDouble());
-    }
-
     ember = EmberPlayer(position: Vector2(128, canvasSize.y - 128),);
-    world.add(ember!);
-    camera.follow(ember!, verticalOnly: true, snap: true);
-    camera.viewfinder.anchor = Anchor(0.16, 0.5);
-    camera.setBounds(
-      Rectangle.fromLTRB(0, -(canvasSize.y * 0.5), double.infinity, canvasSize.y * 0.5),
+    camera.viewfinder.anchor = ancoraCamera;
+    camera.viewfinder.position = Vector2(
+      0,
+      PlanoMundo.cameraY(ember!.position.y, canvasSize.y * 0.5),
     );
-    
+    carregarSegmentosIniciais();
+    world.add(ember!);
+
     if (loadHud) camera.viewport.add(Hud());
   }
 
@@ -72,70 +76,32 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
     bossSegmentLoaded = false;
     segmentsLoaded = 0;
     bossHealth = bossMaxHealth;
-    lastBlockXPosition = 0;
-    objectSpeed = 0;
+    proximoSegmento = 0;
+    _quadrosAteLimpar = 0;
+    parallaxBackground?.parallax?.baseVelocity = Vector2.zero();
     ember = null;
     world.removeAll(world.children.toList());
     camera.viewport.removeAll(camera.viewport.children.toList());
     initializeGame(true);
   }
 
-  void loadGameSegments(int segmentIndex, double xPositionOffset){
-    segmentsLoaded++;
-    for (final block in segments[segmentIndex]) {
-      switch (block.blockType){
-        case GroundBlock:
-          world.add(GroundBlock(gridPosition: block.gridPosition,
-            xOffset: xPositionOffset,
-            ),
-          );
-        case River:
-          world.add(River(gridPosition: block.gridPosition,
-            xOffset: xPositionOffset,
-            ),
-          );
-        case PlatformBlock:
-          world.add(PlatformBlock(
-            gridPosition: block.gridPosition,
-            xOffset: xPositionOffset,
-            ),
-          );
-        case Star:
-          world.add(
-            Star(
-              gridPosition: block.gridPosition,
-              xOffset: xPositionOffset,
-            ),
-          );
-        case Sword:
-         if (!swordSpawned) { world.add(
-            Sword(
-              gridPosition: block.gridPosition,
-              xOffset: xPositionOffset,
-            ),
-          );
-          swordSpawned = true;
-          }
-        case WaterEnemy:
-        world.add(
-          WaterEnemy(
-            gridPosition: block.gridPosition,
-            xOffset: xPositionOffset,
-          ),
-        );
-        case BossBlock:
-          final boss = FrogBoss(
-            gridPosition: block.gridPosition,
-            xOffset: xPositionOffset,
-          );
-          world.add(boss);
-          bossActive = true;
-          camera.viewport.add(BossHealthBar());
-      }
+  /// Câmera segue o jogador só para a frente em x e livremente em y,
+  /// dentro dos mesmos limites verticais de antes.
+  void _seguirJogador(double dt) {
+    final jogador = ember;
+    final vf = camera.viewfinder;
+    final xAntes = vf.position.x;
+    if (jogador != null && jogador.isMounted) {
+      vf.position = Vector2(
+        PlanoMundo.cameraX(xAntes, jogador.position.x, folgaCamera),
+        PlanoMundo.cameraY(jogador.position.y, canvasSize.y * 0.5),
+      );
     }
+    // Fundo anda só quando a câmera anda, como quando o mundo rolava.
+    final dx = vf.position.x - xAntes;
+    parallaxBackground?.parallax?.baseVelocity =
+        Vector2(dt > 0 ? dx / dt * 0.3 : 0, 0);
   }
-
- 
 
   @override
   Future<void> onLoad() async{
@@ -198,8 +164,12 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
     });
       return;
     }
+    garantirSegmentos();
+    if (--_quadrosAteLimpar <= 0) {
+      _quadrosAteLimpar = 30;
+      removerParaTras();
+    }
     if (parallaxBackground != null && ember != null){
-    parallaxBackground?.parallax?.baseVelocity = Vector2(-objectSpeed * 0.3, 0);
     final cameraY = camera.viewfinder.position.y;
     parallaxBackground!.position.y = -cameraY * 0.029;
     }
@@ -207,13 +177,16 @@ class EmberQuestGame extends FlameGame with HasCollisionDetection {
   }
 
   /// Frame delta limit: after a hitch, a large dt would make objects jump
-  /// through each other and open gaps between ground segments.
+  /// through each other.
   static const double maxDt = 1 / 30;
 
   /// The root FlameGame.update calls updateTree, which updates every child;
-  /// clamping here limits dt for the whole component tree.
+  /// clamping here limits dt for the whole component tree. The camera is
+  /// moved after the tree so it uses this frame's player position.
   @override
   void updateTree(double dt) {
-    super.updateTree(math.min(dt, maxDt));
+    final dtLimitado = math.min(dt, maxDt);
+    super.updateTree(dtLimitado);
+    _seguirJogador(dtLimitado);
   }
 }

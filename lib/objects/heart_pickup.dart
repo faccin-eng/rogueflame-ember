@@ -6,8 +6,6 @@ import 'package:rogueflame/screens/ember_quest.dart';
 
 class HeartPickup extends SpriteComponent
     with CollisionCallbacks, HasGameReference<EmberQuestGame> {
-  final Vector2 velocity = Vector2.zero();
-
   HeartPickup({
     required super.position,
   }) : super(
@@ -45,15 +43,4 @@ class HeartPickup extends SpriteComponent
     super.onCollision(intersectionPoints, other);
   }
 
-  @override
-  void update(double dt) {
-    velocity.x = game.objectSpeed;
-    position += velocity * dt;
-
-    if (position.x < -size.x) {
-      removeFromParent();
-    }
-
-    super.update(dt);
-  }
 }

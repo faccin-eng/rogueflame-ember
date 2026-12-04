@@ -5,9 +5,8 @@ import '../screens/ember_quest.dart';
 
 class Star extends SpriteAnimationComponent with HasGameReference<EmberQuestGame> {
   final Vector2 gridPosition;
-  double xOffset;
+  final double xOffset;
 
-  final Vector2 velocity = Vector2.zero();
 
   Star({
     required this.gridPosition,
@@ -32,12 +31,5 @@ class Star extends SpriteAnimationComponent with HasGameReference<EmberQuestGame
  
   }
 
-  @override
-  void update(double dt){
-    velocity.x = game.objectSpeed;
-    position += velocity * dt;
-    if (position.x < -size.x) removeFromParent();
-    super.update(dt);
-  }
 
 }
